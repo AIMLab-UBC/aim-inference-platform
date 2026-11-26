@@ -61,7 +61,7 @@ flowchart LR
    # ADO_PROJECT defaults to cpathportal
    ```
 
-4. **GitHub service connection**: in project `cpathportal`, add a GitHub connection named `github-aimlab-ubc` that can read `AIMLab-UBC/aim-inference-platform` (needed before the pipeline create step).
+4. **GitHub service connection**: in project `cpathportal`, add a GitHub connection named `github-extract-areas`, authorised as the GitHub account **AIMLab-UBC** (the repo owner; a collaborator cannot install the push webhook) (needed before the pipeline create step).
 
 5. **Project, pool, ARM connection, pipeline, agent**:
 

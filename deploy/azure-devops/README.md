@@ -22,7 +22,7 @@ The pipeline definition lives at the repo root: [`azure-pipelines.yml`](../../az
 ## You must do once in the browser
 
 1. Create a PAT with: Agent Pools (Read & manage), Build (Read & execute), Code (Read), Service Connections (Read, query & manage).
-2. In project **`cpathportal`**, add a **GitHub** service connection named **`github-aimlab-ubc`** that can read `AIMLab-UBC/aim-inference-platform`.
+2. In project **`cpathportal`**, add a **GitHub** service connection named **`github-extract-areas`**, authorised as the GitHub account **AIMLab-UBC** (the repo owner; a collaborator cannot install the push webhook).
 
 ```bash
 export AZURE_DEVOPS_EXT_PAT=...

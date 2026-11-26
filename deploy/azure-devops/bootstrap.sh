@@ -82,7 +82,7 @@ else
 fi
 
 echo "==> 4/5 pipeline from azure-pipelines.yml (GitHub)"
-# Requires a GitHub service connection named github-aimlab-ubc (create in UI
+# Requires a GitHub service connection named github-extract-areas (create in UI
 # with a GitHub PAT that can read AIMLab-UBC/aim-inference-platform).
 if az pipelines show --name model-workers &>/dev/null; then
   echo "    pipeline model-workers already exists"
@@ -94,9 +94,9 @@ else
     --branch main \
     --yml-path azure-pipelines.yml \
     --skip-first-run true \
-    --service-connection github-aimlab-ubc \
+    --service-connection github-extract-areas \
     -o table || {
-      echo "    Create a GitHub service connection named github-aimlab-ubc, then re-run." >&2
+      echo "    Create a GitHub service connection named github-extract-areas, then re-run." >&2
     }
 fi
 

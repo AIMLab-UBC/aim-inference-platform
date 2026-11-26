@@ -207,7 +207,7 @@ so a model repo never copies platform code.
 | Container registry | `aimlabacr` → `aimlabacr.azurecr.io/aimlab/*` |
 | Azure DevOps | org `aimlabdev`, project `cpathportal` |
 | Agent pool | `k3s-host` (self-hosted). Agent `ai-cpathportal-k3s` runs on this VM from `/home/ubuntu/azdo-agent`. |
-| Service connections | `aim-inference-acr` (Azure Resource Manager, AcrPush), `github-aimlab-ubc` (GitHub, used for checkout) |
+| Service connections | `aim-inference-acr` (Azure Resource Manager, AcrPush), `github-extract-areas` (GitHub OAuth signed in as **AIMLab-UBC**, the repos' owner: checkout and push webhooks; GitHub lets only the owner of a personal-account repo manage webhooks, so a collaborator's login cannot set up push triggers) |
 
 | Pipeline | Source repo | Trigger | Pushes |
 |---|---|---|---|
@@ -226,7 +226,7 @@ the same credential file. Then it runs `docker build`, tags `<sha>` and
 ```mermaid
 flowchart LR
   dev([Developer]) -->|git push main| gh[GitHub<br/>aim-inference-worker-model]
-  gh -->|webhook via github-aimlab-ubc| ado[Azure DevOps<br/>pipeline worker-model]
+  gh -->|webhook via github-extract-areas| ado[Azure DevOps<br/>pipeline worker-model]
   ado -->|runs on| agent[Self-hosted agent<br/>k3s-host pool, this VM]
   agent -->|"docker build FROM worker-base:main"| img[(ACR aimlabacr<br/>worker-model:sha and :main)]
   base[extract_areas push] -->|pipeline worker-base| baseimg[(ACR<br/>worker-base:main)]
@@ -284,7 +284,7 @@ because they pull `:main` on every pod start.
    `aim-inference-worker-template` repo. Put the model code under `models/`
    (and `module/`), and pin its Python dependencies in `requirements.txt`.
 2. In Azure DevOps `cpathportal`, create a pipeline from that repo's
-   `azure-pipelines.yml`. Use the GitHub connection `github-aimlab-ubc` and
+   `azure-pipelines.yml`. Use the GitHub connection `github-extract-areas` and
    pool `k3s-host`, and authorise the `aim-inference-acr` service connection on
    the first run.
 3. In `extract_areas`, run `scripts/new_model.py` (`make new-model`). It
@@ -375,7 +375,7 @@ cd /home/ubuntu/azdo-agent && sg docker -c './bin/Agent.Listener run --startupty
   `scripts/push_model_repos.sh`. The push script keeps the token out of
   `.git/config` (`010b35b`).
 - Azure DevOps project `cpathportal` with the self-hosted pool `k3s-host`, the
-  `aim-inference-acr` and `github-aimlab-ubc` service connections, and
+  `aim-inference-acr` and `github-extract-areas` service connections, and
   pipelines `worker-base` and `worker-*`, all green. All five images are in
   ACR, and the running workers use the `:main` images.
 - CI fixes along the way:
