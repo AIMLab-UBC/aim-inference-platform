@@ -5,11 +5,10 @@ cancer, PDAC) and the slide-mask helpers run as independently scaled
 services, how a request flows through them, and how to operate and grow the
 deployment.
 
-For the whole system around it (cPathPortal web stack, per-model repos,
-Azure DevOps → ACR → Argo CD), see
-[`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLATFORM.md).
+For what is deployed, the CI/CD chain (Azure DevOps → ACR → Argo CD) and the
+open issues, see [`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLATFORM.md).
 
-**Current deployment (October 2026):** k3s on the single 4×Tesla T4 host
+**Current deployment:** k3s on the single 4×Tesla T4 host
 (`ai-cpathportal`), overlay `deploy/k8s/overlays/k3s-local`. Every model
 worker scales to zero when idle and is started by KEDA when a region is
 queued for it. AIMViewer reaches the gateway on NodePort 30080 and the
@@ -49,7 +48,7 @@ from a daemon thread inside the web process. That had four limits:
     │   ┌─────▼─────┐  ┌─────▼─────┐      ┌─────▼─────┐   ┌─────▼─────┐        │
     │   │ worker-   │  │ worker-   │      │ worker-   │   │ worker-   │  KEDA sizes each
     │   │ deepliif  │  │ hovernet  │      │ ec-cancer │   │ pdac      │  deployment from
-    │   │ 0..2 pods │  │ 0..2 pods │      │ 0..2 pods │   │ 0..2 pods │  its stream length
+    │   │ 0..4 pods │  │ 0..4 pods │      │ 0..4 pods │   │ 0..4 pods │  its stream length
     │   └─────┬─────┘  └─────┬─────┘      └─────┬─────┘   └─────┬─────┘
     │         └──────────────┴────────┬─────────┴───────────────┘
     │                    /slides (RO)   /models (RO)   one GPU slot per pod
@@ -62,7 +61,7 @@ from a daemon thread inside the web process. That had four limits:
 | Django (`aimviewer`) | OMERO.web | n/a | n/a | n/a |
 | Gateway | `gateway/` | `aim-inference-gateway` | 1..10 | CPU (HPA) |
 | Redis | `deploy/k8s/base/redis.yaml` | `redis:7.4-alpine` | 1 (AOF) | n/a |
-| Model worker, one per model | `worker/` here + `models/<model>_model.py` in `aim-inference-worker-<model>` | `aim-inference-worker-<model>` | 0..2 | stream length (KEDA) |
+| Model worker, one per model | `worker/` here + `models/<model>_model.py` in `aim-inference-worker-<model>` | `aim-inference-worker-<model>` | 0..4 | stream length (KEDA) |
 | Tissue API | repo `aim-inference-tissue-api` (SAM3 helpers) | `aim-inference-tissue-api` | 1 | fixed (synchronous calls) |
 
 Shared code for the gateway and the workers is `inference_platform/`:
@@ -79,7 +78,7 @@ and metrics.
    region, then `XADD`s one entry per task onto `inference:tasks:<model>`.
    It answers 202 with the job view immediately.
 3. **Scale.** KEDA reads the stream's length every 10 s and sets the model's
-   Deployment to `ceil(length / 1)` pods, between its min (0) and max (2).
+   Deployment to `ceil(length / 1)` pods, between its min (0) and max (4).
    One queued region is enough to start a pool that is at zero.
 4. **Run.** A worker takes an entry with `XREADGROUP` and marks the task
    `running`. It maps the slide path into the container (`SLIDE_PATH_MAP`),
@@ -146,11 +145,15 @@ cooldown, then KEDA removes it.
 
 | Model | Min | Max (k3s-local) | Cooldown | Memory limit |
 |---|---|---|---|---|
-| DeepLIIF | 0 | 2 | 10 min | 16 Gi |
-| HoVer-Net | 0 | 2 | 10 min | 12 Gi |
-| EC cancer | 0 | 2 | 10 min | 12 Gi |
-| PDAC | 0 | 2 | 15 min | 24 Gi |
+| DeepLIIF | 0 | 4 | 10 min | 16 Gi |
+| HoVer-Net | 0 | 4 | 10 min | 12 Gi |
+| EC cancer | 0 | 4 | 10 min | 12 Gi |
+| PDAC | 0 | 4 | 15 min | 24 Gi |
 | Tissue API | 1 | 1 | n/a | 12 Gi |
+
+The four maxima add up to more than the 8 slots, and the tissue API always
+holds one: pods beyond the free slots wait as Pending until another pool
+scales down. Nothing reserves slots for a model.
 
 The cost is a cold start on the first job after an idle period. Measured on
 this host with a warm page cache: a HoVer-Net job on an idle pool finished
@@ -363,7 +366,7 @@ The full walk-through, from an empty repo to a model in the viewer, is
 ## Testing
 
 ```bash
-make test        # 28 tests: store/broker, gateway API, worker loop, path mapping, model template
+make test        # store/broker, gateway API, worker loop, path mapping, model template
 ```
 
 The tests use an in-memory Redis and need no GPU. The stub model

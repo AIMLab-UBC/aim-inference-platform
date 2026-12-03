@@ -1,6 +1,6 @@
 # Adding a new AI model to cPathPortal
 
-**From an empty GitHub repo to a model users can run in the viewer and in Batch AI**  ·  **Updated:** 3 Dec 2026  ·  System overview: [`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLATFORM.md)
+**From an empty GitHub repo to a model users can run in the viewer and in Batch AI**  ·  **Updated:** 3 Dec 2026  ·  Deployment and CI/CD: [`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLATFORM.md)
 
 > This page walks through every step, in order, with the commands used on the live host. The running example is a model called **`tumor_grader`**. Replace it with your model's name everywhere. Secrets are never written here; [`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLATFORM.md) says where each one lives.
 

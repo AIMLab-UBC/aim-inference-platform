@@ -60,12 +60,11 @@ pull request. What a merge into `main` then sets off:
 
 | Topic | Document |
 |---|---|
-| Whole system: portal, CI/CD, cluster, operations | [`docs/CPATHPORTAL_PLATFORM.md`](docs/CPATHPORTAL_PLATFORM.md) |
-| Gateway, queue and worker design; runbook | [`docs/MICROSERVICES_ARCHITECTURE.md`](docs/MICROSERVICES_ARCHITECTURE.md) |
+| What runs on the live host, CI/CD, operations, known issues | [`docs/CPATHPORTAL_PLATFORM.md`](docs/CPATHPORTAL_PLATFORM.md) |
+| Gateway, queue and worker design; capacity; runbook; API | [`docs/MICROSERVICES_ARCHITECTURE.md`](docs/MICROSERVICES_ARCHITECTURE.md) |
 | Adding a model, step by step | [`docs/ADDING_A_MODEL.md`](docs/ADDING_A_MODEL.md) |
-| Cluster manifests and day-2 flow | [`deploy/k8s/README.md`](deploy/k8s/README.md) |
-| Build agent and pipelines | [`deploy/azure-devops/README.md`](deploy/azure-devops/README.md), [`docs/CI_CD_SETUP_TUTORIAL.html`](docs/CI_CD_SETUP_TUTORIAL.html) |
-| Roadmaps and design references | [`docs/AWS_DEPLOYMENT_ROADMAP.md`](docs/AWS_DEPLOYMENT_ROADMAP.md), [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md), [`docs/AI_OVERLAY_OPTIMIZATION.md`](docs/AI_OVERLAY_OPTIMIZATION.md) |
+| Kustomize layout; building a cluster from scratch | [`deploy/k8s/README.md`](deploy/k8s/README.md) |
+| Azure DevOps bootstrap scripts | [`deploy/azure-devops/README.md`](deploy/azure-devops/README.md) |
 
 This repo was called `extract_areas` until November 2026. Some names still
 carry that: the Azure DevOps service connection `github-extract-areas` and the
