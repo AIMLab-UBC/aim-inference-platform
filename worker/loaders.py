@@ -1,8 +1,10 @@
 """Build and initialise the one model a worker serves.
 
-The configuration is the ``models`` section of ``config.json`` -- the same
-file the monolith used -- so the paths and defaults stay in one place. Two
-environment variables adjust it per container:
+The configuration is the ``models`` section of ``config.json`` (in an image:
+``deploy/k8s/base/config.container.json``), so the paths and defaults stay in
+one place. The model classes themselves come from the per-model repos, whose
+images add ``models/<name>_model.py`` on top of worker-base. Two environment
+variables adjust the configuration per container:
 
 ``MODEL_CONFIG_JSON``  a JSON object merged over the model's section
 ``DEVICE``             ``cuda`` / ``cpu`` / ``auto``; overrides ``device``

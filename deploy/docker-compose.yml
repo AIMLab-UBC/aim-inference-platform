@@ -2,6 +2,10 @@
 # toolkit). Same images and layout as the Kubernetes deployment: one gateway,
 # one queue, one container per model, plus the tissue (SAM3) helper API.
 #
+# The gateway is built from this repo. The model workers and the tissue API
+# are pulled from the registry, where their own repos' pipelines publish them
+# (MODEL_REGISTRY / MODEL_TAG; `az acr login --name aimlabacr` first).
+#
 #   docker compose --env-file deploy/compose.env -f deploy/docker-compose.yml up -d
 #   docker compose -f deploy/docker-compose.yml up -d --scale worker-hovernet=2
 #
@@ -69,8 +73,7 @@ services:
 
   worker-deepliif:
     <<: *gpu-common
-    image: ${REGISTRY:-aimlab}/aim-inference-worker-deepliif:${TAG:-dev}
-    build: {context: .., dockerfile: docker/Dockerfile, target: worker-deepliif}
+    image: ${MODEL_REGISTRY:-aimlabacr.azurecr.io/aimlab}/aim-inference-worker-deepliif:${MODEL_TAG:-main}
     environment:
       <<: *worker-env
       MODEL_NAME: deepliif
@@ -85,8 +88,7 @@ services:
 
   worker-hovernet:
     <<: *gpu-common
-    image: ${REGISTRY:-aimlab}/aim-inference-worker-hovernet:${TAG:-dev}
-    build: {context: .., dockerfile: docker/Dockerfile, target: worker-hovernet}
+    image: ${MODEL_REGISTRY:-aimlabacr.azurecr.io/aimlab}/aim-inference-worker-hovernet:${MODEL_TAG:-main}
     environment:
       <<: *worker-env
       MODEL_NAME: hovernet
@@ -101,8 +103,7 @@ services:
 
   worker-ec:
     <<: *gpu-common
-    image: ${REGISTRY:-aimlab}/aim-inference-worker-ec:${TAG:-dev}
-    build: {context: .., dockerfile: docker/Dockerfile, target: worker-ec}
+    image: ${MODEL_REGISTRY:-aimlabacr.azurecr.io/aimlab}/aim-inference-worker-ec:${MODEL_TAG:-main}
     environment:
       <<: *worker-env
       MODEL_NAME: ec_cancer
@@ -117,8 +118,7 @@ services:
 
   worker-pdac:
     <<: *gpu-common
-    image: ${REGISTRY:-aimlab}/aim-inference-worker-pdac:${TAG:-dev}
-    build: {context: .., dockerfile: docker/Dockerfile, target: worker-pdac}
+    image: ${MODEL_REGISTRY:-aimlabacr.azurecr.io/aimlab}/aim-inference-worker-pdac:${MODEL_TAG:-main}
     environment:
       <<: *worker-env
       MODEL_NAME: pdac
@@ -138,8 +138,7 @@ services:
 
   tissue-api:
     <<: *gpu-common
-    image: ${REGISTRY:-aimlab}/aim-inference-tissue-api:${TAG:-dev}
-    build: {context: .., dockerfile: docker/Dockerfile, target: tissue-api}
+    image: ${MODEL_REGISTRY:-aimlabacr.azurecr.io/aimlab}/aim-inference-tissue-api:${MODEL_TAG:-main}
     environment:
       HF_TOKEN: ${HF_TOKEN:-}
       HF_HOME: /tmp/hf

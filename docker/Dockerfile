@@ -1,21 +1,20 @@
 # syntax=docker/dockerfile:1.7
 #
-# One Dockerfile, one image per service. Build a target with:
+# Images built from this repo. Build a target with:
 #
-#   docker build -f docker/Dockerfile --target gateway          -t aim-inference-gateway .
-#   docker build -f docker/Dockerfile --target worker-hovernet  -t aim-inference-worker-hovernet .
-#   docker build -f docker/Dockerfile --target worker-deepliif  -t aim-inference-worker-deepliif .
-#   docker build -f docker/Dockerfile --target worker-ec        -t aim-inference-worker-ec .
-#   docker build -f docker/Dockerfile --target worker-pdac      -t aim-inference-worker-pdac .
-#   docker build -f docker/Dockerfile --target worker-stub      -t aim-inference-worker-stub .
-#   docker build -f docker/Dockerfile --target worker-base      -t aim-inference-worker-base .
-#   docker build -f docker/Dockerfile --target tissue-api       -t aim-inference-tissue-api .
+#   docker build -f docker/Dockerfile --target gateway      -t aim-inference-gateway .
+#   docker build -f docker/Dockerfile --target worker-stub  -t aim-inference-worker-stub .
+#   docker build -f docker/Dockerfile --target worker-base  -t aim-inference-worker-base .
 #
-# or ``docker/build.sh`` for all of them. Model weights are NOT in the images;
-# they are mounted at /models (see deploy/k8s/base/config.container.json).
+# or ``docker/build.sh`` for all of them.
 #
-# worker-base is the published shared runtime (CUDA + torch + worker/). Per-model
-# GitHub repos build FROM aimlabacr.azurecr.io/aimlab/aim-inference-worker-base.
+# worker-base is the published shared runtime (CUDA + torch + worker/). The
+# model images (DeepLIIF, HoVer-Net, EC, PDAC) and the tissue API are built in
+# their own repos, AIMLab-UBC/aim-inference-worker-* and
+# AIMLab-UBC/aim-inference-tissue-api, FROM
+# aimlabacr.azurecr.io/aimlab/aim-inference-worker-base. Model weights are NOT
+# in any image; they are mounted at /models (see
+# deploy/k8s/base/config.container.json).
 
 ARG CUDA_IMAGE=nvidia/cuda:12.6.3-cudnn-runtime-ubuntu22.04
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cu126
@@ -90,65 +89,3 @@ CMD ["python", "-m", "worker.main"]
 # (stays root so child Dockerfiles can pip install before USER 10001)
 # --------------------------------------------------------------------------- #
 FROM base AS worker-base
-
-# --------------------------------------------------------------------------- #
-# worker-hovernet
-# --------------------------------------------------------------------------- #
-FROM base AS worker-hovernet
-COPY worker/requirements/hovernet.txt /tmp/model.txt
-RUN pip install -r /tmp/model.txt
-COPY module/hovernet/ /app/module/hovernet/
-COPY models/hovernet_model.py /app/models/
-USER 10001
-ENV MODEL_NAME=hovernet
-
-# --------------------------------------------------------------------------- #
-# worker-ec  (EC cancer VarMIL)
-# --------------------------------------------------------------------------- #
-FROM base AS worker-ec
-COPY worker/requirements/ec.txt /tmp/model.txt
-RUN pip install -r /tmp/model.txt
-COPY models/ec_cancer_model.py /app/models/
-USER 10001
-ENV MODEL_NAME=ec_cancer
-
-# --------------------------------------------------------------------------- #
-# worker-pdac  (GigaPath fine-tune; needs HF_TOKEN for the encoder weights)
-# --------------------------------------------------------------------------- #
-FROM base AS worker-pdac
-COPY worker/requirements/pdac.txt /tmp/model.txt
-RUN pip install -r /tmp/model.txt
-COPY module/pdac_inference/ /app/module/pdac_inference/
-COPY models/pdac_model.py /app/models/
-USER 10001
-ENV MODEL_NAME=pdac HF_HOME=/tmp/hf
-
-# --------------------------------------------------------------------------- #
-# worker-deepliif  (needs a JDK: DeepLIIF imports bioformats via javabridge)
-# --------------------------------------------------------------------------- #
-FROM base AS worker-deepliif
-RUN apt-get update && apt-get install -y --no-install-recommends openjdk-11-jdk-headless \
-    && rm -rf /var/lib/apt/lists/*
-ENV JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
-COPY worker/requirements/deepliif.txt /tmp/model.txt
-RUN pip install --no-build-isolation -r /tmp/model.txt
-COPY module/DeepLiff/ /app/module/DeepLiff/
-COPY models/deepliif_model.py /app/models/
-USER 10001
-ENV MODEL_NAME=deepliif
-
-# --------------------------------------------------------------------------- #
-# tissue-api  (slide-mask / tissue-region helpers: SAM3, no region models)
-# The deployed image is built by the aim-inference-tissue-api repo's pipeline;
-# this stage is kept for offline monorepo and Docker Compose builds.
-# --------------------------------------------------------------------------- #
-FROM base AS tissue-api
-COPY worker/requirements/tissue.txt /tmp/model.txt
-RUN pip install -r /tmp/model.txt
-COPY app_refactored.py mask_generator.py inference_jobs.py /app/
-COPY deploy/k8s/base/config.tissue.json /app/config.json
-USER 10001
-ENV AI_REPLICA_POOL=general AI_REPLICA_PORT=8000 HF_HOME=/tmp/hf TISSUE_PORT=8000
-EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10m CMD python -c "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"
-CMD ["sh", "-c", "exec uvicorn app_refactored:app --host 0.0.0.0 --port ${TISSUE_PORT} --workers 1 --timeout-keep-alive 75"]

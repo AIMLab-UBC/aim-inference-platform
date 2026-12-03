@@ -8,10 +8,10 @@ TAG ?= dev
 test:            ## unit + loop tests (no GPU, in-memory Redis)
 	$(PY) -m pytest tests -q
 
-images:          ## build every service image
+images:          ## build the images this repo owns (gateway, worker-stub, worker-base)
 	REGISTRY=$(REGISTRY) TAG=$(TAG) docker/build.sh
 
-images-push:     ## build and push every service image
+images-push:     ## build and push them
 	REGISTRY=$(REGISTRY) TAG=$(TAG) docker/build.sh --push
 
 compose-dev:     ## CPU-only stack: redis + gateway + stub worker
@@ -36,18 +36,18 @@ k8s-addons:      ## cluster prerequisites: KEDA + NVIDIA device plugin (cluster-
 	kubectl apply --server-side -f deploy/k8s/addons/keda-2.16.1.yaml
 	kubectl apply -f deploy/k8s/addons/nvidia-device-plugin.yaml
 
-k8s-import-images: ## load locally built images into k3s containerd (no registry needed)
-	for t in gateway worker-stub worker-hovernet worker-ec worker-pdac worker-deepliif tissue-api; do \
+k8s-import-images: ## load the locally built gateway + stub into k3s containerd (model images come from the registry)
+	for t in gateway worker-stub; do \
 	  docker save $(REGISTRY)/aim-inference-$$t:$(TAG) | sudo k3s ctr images import - ; done
 
 k8s-apply-local: ## deploy to the local k3s cluster (after k8s-addons, k8s-import-images, create-secret.sh)
 	kubectl apply -k deploy/k8s/overlays/k3s-local
 
-new-model:       ## scaffold a model: make new-model NAME=tumor_grader
+new-model:       ## platform wiring for a new model: make new-model NAME=tumor_grader
 	python scripts/new_model.py $(NAME)
 
 gateway:         ## run the gateway locally (needs Redis on localhost)
 	$(PY) -m gateway
 
-worker:          ## run one worker locally: make worker MODEL=hovernet
+worker:          ## run one worker locally: make worker MODEL=stub
 	MODEL_NAME=$(MODEL) $(PY) -m worker.main

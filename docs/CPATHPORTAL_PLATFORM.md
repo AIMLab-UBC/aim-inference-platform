@@ -142,7 +142,7 @@ gateway returns 429.
 ## 3. AI inference platform on k3s
 
 Repository: `aim-inference-platform` (GitHub `AIMLab-UBC/aim-inference-platform`, branch
-`main`), checked out at `~/code/extract_areas`. The k3s manifests are
+`main`), checked out at `~/code/aim-inference-platform`. The k3s manifests are
 in `deploy/k8s/base`, plus the overlay `deploy/k8s/overlays/k3s-local` for
 this host.
 
@@ -211,15 +211,15 @@ so a model repo never copies platform code.
 
 | Pipeline | Source repo | Trigger | Pushes |
 |---|---|---|---|
-| `worker-base` (id 1; `bootstrap.sh` created it as `model-workers`) | `extract_areas` / `azure-pipelines.yml` | push to `main` | `aim-inference-worker-base:<sha>` and `:main` |
+| `worker-base` (id 1; `bootstrap.sh` created it as `model-workers`) | `aim-inference-platform` / `azure-pipelines.yml` | push to `main` | `aim-inference-worker-base:<sha>` and `:main` |
 | `worker-pdac`, `worker-hovernet`, `worker-ec`, `worker-deepliif` (ids 3–6) | the model repo / `azure-pipelines.yml` | push to `main` | `aim-inference-worker-<model>:<sha>` and `:main` |
 | `tissue-api` | `aim-inference-tissue-api` / `azure-pipelines.yml` | push to `main`, or a finished `worker-base` run | `aim-inference-tissue-api:<sha>-<build id>` and `:main`, then restarts `deploy/tissue-api`, checks `/health`, and rolls back to the previous `:main` digest on failure |
 
 Each pipeline step is one `AzureCLI@2` task on the host agent. It sets a
 private `DOCKER_CONFIG` *before* `az acr login`, so the login and the push use
 the same credential file. Then it runs `docker build`, tags `<sha>` and
-`:main`, and pushes both. Checkout uses `submodules: false` in `extract_areas`
-(the base image needs no model submodules).
+`:main`, and pushes both. This repo has no submodules; the model code
+is vendored in the model repos.
 
 ### From a push to a running worker
 
@@ -229,11 +229,11 @@ flowchart LR
   gh -->|webhook via github-extract-areas| ado[Azure DevOps<br/>pipeline worker-model]
   ado -->|runs on| agent[Self-hosted agent<br/>k3s-host pool, this VM]
   agent -->|"docker build FROM worker-base:main"| img[(ACR aimlabacr<br/>worker-model:sha and :main)]
-  base[extract_areas push] -->|pipeline worker-base| baseimg[(ACR<br/>worker-base:main)]
+  base[aim-inference-platform push] -->|pipeline worker-base| baseimg[(ACR<br/>worker-base:main)]
   baseimg -. FROM .-> agent
   img -->|"next pod start pulls :main<br/>(imagePullPolicy Always)"| k3s[k3s worker-model]
   argo[Argo CD app aim-inference] -->|"sync overlay k3s-local<br/>(manual)"| k3s
-  repo2[extract_areas<br/>deploy/k8s/overlays/k3s-local] --> argo
+  repo2[aim-inference-platform<br/>deploy/k8s/overlays/k3s-local] --> argo
 ```
 
 In practice:
@@ -244,7 +244,7 @@ In practice:
    KEDA scales the worker up from zero, the pod pulls the new image. To switch
    a worker that is already running, use
    `kubectl -n aim-inference rollout restart deploy/worker-<model>`.
-2. **Change the shared runtime:** push `extract_areas`. Pipeline `worker-base`
+2. **Change the shared runtime:** push `aim-inference-platform`. Pipeline `worker-base`
    rebuilds `worker-base:main`. Model images only pick it up when they are
    rebuilt, so queue the four `worker-*` pipelines (or push to each repo).
 3. **Change cluster manifests** (resources, env, scaling, new worker
@@ -287,10 +287,10 @@ because they pull `:main` on every pod start.
    `azure-pipelines.yml`. Use the GitHub connection `github-extract-areas` and
    pool `k3s-host`, and authorise the `aim-inference-acr` service connection on
    the first run.
-3. In `extract_areas`, run `scripts/new_model.py` (`make new-model`). It
+3. In `aim-inference-platform`, run `scripts/new_model.py` (`make new-model`). It
    scaffolds `deploy/k8s/base/workers/worker-<name>.yaml` (Deployment and KEDA
    ScaledObject on `inference:tasks:<name>`), lists it in the base
-   kustomization, and adds a local-build Dockerfile stage. Then:
+   kustomization, and adds the config sections. Then:
    - add the image to the `images:` block and the `acr-pull` label selector in
      `overlays/k3s-local/kustomization.yaml`;
    - add it to the Image Updater `image-list` annotation;
@@ -352,7 +352,7 @@ cd /home/ubuntu/azdo-agent && sg docker -c './bin/Agent.Listener run --startupty
 - Gateway calls from Django and the batch runner send
   `Authorization: Bearer <GATEWAY_API_TOKEN>`.
 
-**Inference platform** (`extract_areas`)
+**Inference platform** (`aim-inference-platform`)
 
 - `GET /v1/jobs/{id}/report.pdf` on the gateway: a ReportLab summary of a
   finished job, optionally with mask overlays. It returns 409 while the job
@@ -371,9 +371,9 @@ cd /home/ubuntu/azdo-agent && sg docker -c './bin/Agent.Listener run --startupty
 **Per-model repos and CI**
 
 - Five private GitHub repos, `aim-inference-worker-{pdac,hovernet,ec,deepliif,template}`,
-  seeded by `scripts/seed_model_repos.sh` and created by
-  `scripts/push_model_repos.sh`. The push script keeps the token out of
-  `.git/config` (`010b35b`).
+  seeded from the model code that used to live in this repo. The one-off
+  seeding scripts and that copy of the model code were removed in December
+  2026; the model repos are the only source now.
 - Azure DevOps project `cpathportal` with the self-hosted pool `k3s-host`, the
   `aim-inference-acr` and `github-extract-areas` service connections, and
   pipelines `worker-base` and `worker-*`, all green. All five images are in

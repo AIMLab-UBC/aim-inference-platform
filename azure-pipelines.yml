@@ -46,8 +46,7 @@ stages:
           name: k3s-host
         timeoutInMinutes: 120
         steps:
-          # worker-base does not need DeepLIIF/HoVer-Net; those live in the
-          # per-model repos. Submodule SSH URLs break this agent (no deploy key).
+          # This repo has no submodules; model code lives in the per-model repos.
           - checkout: self
             fetchDepth: 1
             submodules: false
@@ -69,7 +68,7 @@ stages:
                 export REGISTRY="$(REGISTRY)"
                 export TAG="$SHORT_SHA"
                 # Hardcode — do not use $(TARGET) alone here; an empty expand
-                # makes build.sh fall back to ALL targets and require DeepLiff.
+                # makes build.sh fall back to ALL targets.
                 export TARGETS=worker-base
                 docker/build.sh --push
                 IMAGE="$(REGISTRY)/aim-inference-worker-base:${SHORT_SHA}"

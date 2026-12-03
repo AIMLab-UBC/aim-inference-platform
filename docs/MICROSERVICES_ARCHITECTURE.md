@@ -17,7 +17,7 @@ tissue API on NodePort 30800.
 
 ## Why
 
-The previous design ran every model inside each of four `extract_areas`
+The previous design ran every model inside each of four monolithic API
 replicas, one per T4, behind an nginx split into a "general" pool (three
 GPUs) and a "heavy" pool (one GPU for PDAC). AIMViewer fanned regions out
 from a daemon thread inside the web process. That had four limits:
@@ -62,8 +62,8 @@ from a daemon thread inside the web process. That had four limits:
 | Django (`aimviewer`) | OMERO.web | n/a | n/a | n/a |
 | Gateway | `gateway/` | `aim-inference-gateway` | 1..10 | CPU (HPA) |
 | Redis | `deploy/k8s/base/redis.yaml` | `redis:7.4-alpine` | 1 (AOF) | n/a |
-| Model worker, one per model | `worker/` + `models/<model>_model.py` | `aim-inference-worker-<model>` | 0..2 | stream length (KEDA) |
-| Tissue API | `app_refactored.py`, region models disabled | `aim-inference-tissue-api` | 1 | fixed (synchronous calls) |
+| Model worker, one per model | `worker/` here + `models/<model>_model.py` in `aim-inference-worker-<model>` | `aim-inference-worker-<model>` | 0..2 | stream length (KEDA) |
+| Tissue API | repo `aim-inference-tissue-api` (SAM3 helpers) | `aim-inference-tissue-api` | 1 | fixed (synchronous calls) |
 
 Shared code for the gateway and the workers is `inference_platform/`:
 settings, job store, stream broker, model registry, overlay store, catalogue
@@ -219,20 +219,25 @@ a worker opens the file, and `SLIDE_ROOTS` still confines reads to the mount.
 
 ### Build and deploy
 
+This repo builds the gateway, the stub worker and the shared runtime
+`worker-base`. Each model image and the tissue API image is built by its own
+repo's pipeline and pulled from the registry (see
+[`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLATFORM.md)).
+
 ```bash
-make images                                    # build all seven images with Docker
-make k8s-import-images                         # load them into k3s containerd (no registry)
+make images                                    # gateway, worker-stub, worker-base
+make k8s-import-images                         # load gateway + stub into k3s containerd
 deploy/k8s/overlays/k3s-local/create-secret.sh # namespace + tokens
 make k8s-apply-local                           # kubectl apply -k overlays/k3s-local
 kubectl -n aim-inference get deploy,scaledobject,pods
 ```
 
-To roll out a code change to one model, rebuild its image, import it, and
-restart its Deployment:
+To roll out a code change to one model, push its repo
+(`AIMLab-UBC/aim-inference-worker-<model>`); the pipeline publishes `:main`.
+Pods pull `:main` on every start, so restart the Deployment to switch a
+running pool:
 
 ```bash
-TARGETS=worker-hovernet docker/build.sh
-docker save aimlab/aim-inference-worker-hovernet:dev | sudo k3s ctr images import -
 kubectl -n aim-inference rollout restart deploy/worker-hovernet
 ```
 
@@ -266,26 +271,20 @@ Restart OMERO.web after changing them (`omero web restart`).
 Do not run two of these at once: each would claim the GPUs.
 
 * **Docker Compose** (`deploy/docker-compose.yml`, `make compose-up`): the
-  same images on one GPU host without autoscaling. Each service is pinned to
+  same images on one GPU host without autoscaling. The gateway is built from
+  this repo; the model workers and the tissue API are pulled from the
+  registry (`az acr login --name aimlabacr` first). Each service is pinned to
   a card in `deploy/compose.env`; the gateway is published on 8090 (8080 is
   nginx on this host) and the tissue API on 8010.
-* **systemd** (`deploy/systemd/`): the gateway and workers straight from the
-  conda environment, one unit per `<model>:<gpu>`.
 * **dev-cpu** (`overlays/dev-cpu`, `deploy/docker-compose.dev.yml`): gateway,
   Redis and the stub worker on a machine with no GPU.
-
-`overlays/k3s-local/switch-from-compose.sh` moves the host from Compose to
-k3s in one step: add-ons, images, secret, `compose down`, apply, smoke
-check, then it repoints `config.yaml` and restarts OMERO.web. If the
-shell predates the user's `docker` group membership, it falls back to
-`sudo docker`.
 
 **Rollback** to Compose: `make compose-up` in this repo, restore
 `aimviewer/config.yaml.bak-pre-k3s`, and `omero web restart`. Scale the k3s
 workloads to zero first, or delete the namespace, so the GPUs are free. The
-original `extract-areas-api@N` systemd units are disabled but still
-installed; `config.yaml.bak-pre-gateway` is the configuration from before
-the gateway existed.
+setup from before the gateway existed (four `extract-areas-api@N` systemd
+replicas behind nginx) was retired on 2 Dec 2026; its files are in this
+repo's history up to commit `d9915f9`.
 
 ### Observability
 
@@ -336,31 +335,35 @@ the public internet.
 
 ## Adding a model
 
+The model lives in its own repo, created from
+`AIMLab-UBC/aim-inference-worker-template`: a `BaseAIModel` subclass in
+`models/<name>_model.py` with a `build_model(section, device)` factory, its
+`requirements.txt`, and a Dockerfile `FROM worker-base`. This repo only
+declares the worker:
+
 ```bash
 python scripts/new_model.py tumor_grader --min 0 --max 4
 ```
 
-That scaffolds, from `worker/templates/`:
-
 | Created | Purpose |
 |---|---|
-| `models/tumor_grader_model.py` | A `BaseAIModel` subclass with tiling, progress reporting and a `build_model(section, device)` factory; three TODOs to fill. |
-| `worker/requirements/tumor_grader.txt` | This model's extra pip dependencies. |
-| `docker/Dockerfile` stage `worker-tumor-grader`, `docker/build.sh` target | Its image. |
 | `deploy/k8s/base/workers/worker-tumor-grader.yaml` and a kustomization entry | Deployment plus KEDA `ScaledObject` on stream `inference:tasks:tumor_grader`, with the same trigger settings as the existing workers. |
 | `models.tumor_grader` in `config.json` and `config.container.json` | `weights_path`, pool, scale-to-zero. |
 
 `worker/loaders.py` finds any model that exposes `build_model()` without
 being edited. No gateway or AIMViewer change is needed either: the model
 appears in the panel once the catalogue lists it and a worker has published
-its descriptor. Then build, import and apply as in *Build and deploy*.
-`tests/test_template.py` runs the unmodified template through the worker
-loop, so the scaffold is known to work before any model code is written.
+its descriptor. `tests/test_template.py` runs the annotated template
+(`worker/templates/model_template.py`) through the worker loop, so the
+contract is known to work before any model code is written.
+
+The full walk-through, from an empty repo to a model in the viewer, is
+[`ADDING_A_MODEL.md`](ADDING_A_MODEL.md).
 
 ## Testing
 
 ```bash
-make test        # 23 tests: store/broker, gateway API, worker loop, path mapping, model template
+make test        # 28 tests: store/broker, gateway API, worker loop, path mapping, model template
 ```
 
 The tests use an in-memory Redis and need no GPU. The stub model

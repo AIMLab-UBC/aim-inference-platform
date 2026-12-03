@@ -1,4 +1,4 @@
-# config.py — load and normalize extract_areas configuration.
+# config.py — load and normalize the inference platform configuration.
 from __future__ import annotations
 
 import json

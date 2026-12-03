@@ -198,7 +198,7 @@
 <div class="wrap">
 
 <header class="hero">
-  <p class="eyebrow">cPathPortal · extract_areas · November 2026</p>
+  <p class="eyebrow">cPathPortal · aim-inference-platform · November 2026</p>
   <h1>CI/CD setup tutorial</h1>
   <p class="lede">
     How the GitHub → Azure DevOps → Azure Container Registry → k3s path was built,
@@ -397,7 +397,7 @@ az devops configure --defaults organization="$ADO_ORG" project=cpathportal</code
     <p>
       Project settings → Service connections → New → <strong>GitHub</strong> (OAuth or GitHub App).
       Grant access to every <code>AIMLab-UBC/aim-inference-worker-*</code> repo
-      <em>and</em> <code>extract_areas</code>. The account needs <strong>admin</strong> on those repos
+      <em>and</em> <code>aim-inference-platform</code>. The account needs <strong>admin</strong> on those repos
       so Azure DevOps can create webhooks.
     </p>
   </div>
@@ -719,7 +719,7 @@ az devops invoke --org https://dev.azure.com/aimlabdev \
 </p>
 
 <h3>7.1 Scaffold platform manifests</h3>
-<pre><code>cd ~/code/extract_areas
+<pre><code>cd ~/code/aim-inference-platform
 python scripts/new_model.py &lt;name&gt; --min 0
 # or: make new-model</code></pre>
 <p>This adds roughly:</p>
@@ -760,7 +760,7 @@ python scripts/new_model.py &lt;name&gt; --min 0
 </ul>
 
 <h3>7.5 Push platform branch and sync</h3>
-<pre><code>cd ~/code/extract_areas
+<pre><code>cd ~/code/aim-inference-platform
 git checkout main
 git add deploy/k8s scripts docker   # whatever new_model.py touched
 git commit -m "Add worker-&lt;name&gt; Deployment and ACR image wiring"
@@ -813,7 +813,7 @@ kubectl -n aim-inference get deploy worker-&lt;name&gt; \
     </tr>
     <tr>
       <td>Shared worker runtime</td>
-      <td>Push <code>extract_areas</code> → <code>worker-base</code> pipeline → then rebuild every model pipeline.</td>
+      <td>Push <code>aim-inference-platform</code> → <code>worker-base</code> pipeline → then rebuild every model pipeline.</td>
     </tr>
     <tr>
       <td>CPU / env / scaling</td>
@@ -893,7 +893,7 @@ kubectl -n aim-inference get deploy worker-&lt;name&gt; \
   <li>Authorize <code>aim-inference-acr</code> on first run</li>
   <li>Confirm GitHub webhook exists (push → ADO)</li>
   <li>First build green; ACR has <code>:main</code> and <code>:&lt;sha&gt;</code></li>
-  <li><code>python scripts/new_model.py &lt;name&gt;</code> in <code>extract_areas</code></li>
+  <li><code>python scripts/new_model.py &lt;name&gt;</code> in <code>aim-inference-platform</code></li>
   <li>Overlay: ACR image + <code>acr-pull</code> + <code>Always</code></li>
   <li>Weights under <code>/data/models</code></li>
   <li>Push <code>main</code> and Sync Argo CD app <code>aim-inference</code></li>

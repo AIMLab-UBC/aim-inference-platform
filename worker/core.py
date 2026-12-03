@@ -1,6 +1,6 @@
 """The inference step itself, independent of how the task arrived.
 
-This is ``run_slide_region_inference`` from ``app_refactored.py`` lifted out
+This is ``run_slide_region_inference`` from the former monolithic API lifted out
 of the FastAPI process so a worker can call it with a model it loaded
 itself. Slide access is injectable so the loop can be tested with an
 in-memory image instead of a real pyramid file.

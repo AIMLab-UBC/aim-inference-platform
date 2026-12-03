@@ -1,5 +1,9 @@
 # AI Overlay Optimization - Development Reference
 
+> Design reference from July 2026, written against the single-service API
+> that preceded the gateway and per-model workers. File names in it refer to
+> that layout (now in `aim-inference-tissue-api` and the model repos).
+
 ## Overview
 
 This document outlines the plan to optimize AI model result visualization in the pathology viewer platform. The current approach of rendering results as a single large PNG overlay is inefficient for WSI (Whole Slide Images). We propose two complementary solutions:
@@ -1047,7 +1051,7 @@ export default {
 ## File Structure
 
 ```
-extract_areas/
+aim-inference-platform/
 ├── models/
 │   ├── hovernet_model.py          # MODIFIED: Add vector output
 │   └── base_model.py

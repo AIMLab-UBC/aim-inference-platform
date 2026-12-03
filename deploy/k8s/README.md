@@ -106,7 +106,7 @@ flowchart LR
 - `aimlabacr.azurecr.io/aimlab/aim-inference-worker-base:<short-sha>`
 - `…:main`
 
-**Per-model workers:** each model lives in its own private GitHub repo, `AIMLab-UBC/aim-inference-worker-<model>` (created with `scripts/seed_model_repos.sh` / `push_model_repos.sh`). Push that repo’s `main` → pipeline **`worker-<model>`** on pool `k3s-host` builds `FROM …/worker-base:main` and pushes:
+**Per-model workers:** each model lives in its own private GitHub repo, `AIMLab-UBC/aim-inference-worker-<model>` . Push that repo’s `main` → pipeline **`worker-<model>`** on pool `k3s-host` builds `FROM …/worker-base:main` and pushes:
 
 - `aimlabacr.azurecr.io/aimlab/aim-inference-worker-<model>:<short-sha>`
 - `…:main` (mutable tag Image Updater watches)
@@ -117,7 +117,7 @@ Workers run `image: …/aim-inference-worker-<model>:main` with `acr-pull` and `
 
 The gateway stays on the local `aimlab/aim-inference-gateway:dev` tag (not in these pipelines).
 
-**New model:** use GitHub/ADO template repo `aim-inference-worker-template` (or `scripts/seed_model_repos.sh`), then add `deploy/k8s/base/workers/worker-<name>.yaml` + Image Updater annotations in **this** platform repo. `scripts/new_model.py` still scaffolds the platform Deployment/config side.
+**New model:** create the repo from the GitHub template `aim-inference-worker-template`, then add `deploy/k8s/base/workers/worker-<name>.yaml` + Image Updater annotations in **this** platform repo. `scripts/new_model.py` writes the Deployment and config sections; the full walk-through is [`docs/ADDING_A_MODEL.md`](../../docs/ADDING_A_MODEL.md).
 
 ### Pin / roll back a worker
 

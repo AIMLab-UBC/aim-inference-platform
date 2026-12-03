@@ -74,7 +74,7 @@ if [[ -n "${GITHUB_TOKEN:-}" ]]; then
 fi
 
 echo "==> 5/5 Application"
-# Overlay path does not need git submodules (DeepLIIF/HoVer-Net use SSH remotes).
+# The repo has no git submodules; keep the repo server from looking for any.
 kubectl -n argocd patch configmap argocd-cmd-params-cm --type merge \
   -p '{"data":{"reposerver.enable.git.submodule":"false"}}' >/dev/null
 kubectl -n argocd set env deploy/argocd-repo-server ARGOCD_REPO_SERVER_ENABLE_GIT_SUBMODULE=false >/dev/null

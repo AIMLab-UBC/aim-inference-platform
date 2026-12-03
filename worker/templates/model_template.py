@@ -1,8 +1,9 @@
 """
 {{Title}} model -- template for a new region-processing model.
 
-Copy this file to ``models/{{name}}_model.py`` (``scripts/new_model.py`` does
-that and the rest of the wiring for you), then fill in the three TODOs:
+Copy this file to ``models/{{name}}_model.py`` in the model's own repo (the
+aim-inference-worker-template repo ships it as ``MODEL_NAME_model.py``), then
+fill in the three TODOs:
 ``initialize`` (load weights), ``process`` (run on one region) and
 ``get_hyperparameters_schema`` (what the panel lets users tune).
 
