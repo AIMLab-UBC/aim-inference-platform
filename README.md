@@ -42,6 +42,9 @@ kubectl kustomize deploy/k8s/overlays/k3s-local      # render what Argo CD appli
 
 ## How changes reach the cluster
 
+Changes reach `main` only through pull requests: push a branch and open a
+pull request. What a merge into `main` then sets off:
+
 - **Manifests and config** (`deploy/k8s/`): Argo CD application
   `aim-inference` tracks `main`, path `deploy/k8s/overlays/k3s-local`. Sync it
   by hand after a push.

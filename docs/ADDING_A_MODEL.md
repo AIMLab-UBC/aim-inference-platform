@@ -326,7 +326,7 @@ kubectl apply -k deploy/k8s/overlays/k3s-local --dry-run=server | grep tumor
 python -m pytest tests -q            # platform tests; no GPU needed
 ```
 
-Commit, push, and merge into `main`. A change limited to `deploy/` and `config.json` does not start the `worker-base` pipeline.
+Commit, push the branch (`git push -u origin add-tumor-grader`) and open a pull request into `main`; changes reach `main` only through pull requests. A change limited to `deploy/` and `config.json` does not start the `worker-base` pipeline.
 
 ---
 
@@ -389,8 +389,8 @@ Then add the model to the tables in [`CPATHPORTAL_PLATFORM.md`](CPATHPORTAL_PLAT
 |---|---|
 | Model code or requirements | Push to `main` of the model repo. The pipeline pushes a new `:main`. Pods pull `:main` on every start, so the **next scale-up** runs it. To switch a pool that is running now: `kubectl -n aim-inference rollout restart deploy/worker-tumor-grader` |
 | Weights | Replace the files under `/data/models/tumor_grader`, then restart the deployment as above (running pods keep the old weights in memory) |
-| Settings in `config.container.json`, replicas, cooldown, resources | Commit to `aim-inference-platform`, push, sync Argo CD. Restart the gateway if you changed `description`, `pool`, `enabled` or `scale_to_zero` |
-| The shared worker runtime | Push `aim-inference-platform`; pipeline `worker-base` rebuilds the base image. Then re-run the model pipelines (`az pipelines run --name worker-tumor-grader`) so each image picks it up |
+| Settings in `config.container.json`, replicas, cooldown, resources | Change them in `aim-inference-platform` through a pull request into `main`, then sync Argo CD. Restart the gateway if you changed `description`, `pool`, `enabled` or `scale_to_zero` |
+| The shared worker runtime | Merge the change into `main` of `aim-inference-platform`; pipeline `worker-base` rebuilds the base image. Then re-run the model pipelines (`az pipelines run --name worker-tumor-grader`) so each image picks it up |
 | Roll back a bad build | Find a good tag: `az acr repository show-tags -n aimlabacr --repository aimlab/aim-inference-worker-tumor-grader --orderby time_desc -o table`. Either pin `newTag: <sha>` in the overlay and sync, or re-tag that build as `:main` (`docker pull …:<sha> && docker tag … :main && docker push …:main`) and restart the deployment |
 
 Argo CD Image Updater is installed and annotated, but it does not roll workers out today. New builds reach pods through `:main` with `imagePullPolicy: Always`.
